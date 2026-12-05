@@ -79,7 +79,7 @@ GRHEIGHT = $E8
 VALUE    = $82
 REPS     = $83
 
-    org  $f800
+    org  $fb00
     cld
     clc
     jsr  score
@@ -410,7 +410,7 @@ table1  .byte  $f0,$a0,$f0,$e0,$f0,$f0
 
 ;bit-mapped graphics of digits
 
-org $fe00
+    org $fe00
 
 d0    .byte  $00,$00,$38,$44,$44,$44,$44,$44,$44,$38,$0,$0,$0,$0,$0,$0
 d1    .byte  $00,$00,$10,$10,$10,$10,$10,$10,$30,$10,$0,$0,$0,$0,$0,$0
@@ -476,7 +476,7 @@ bs1 lda  $f000,x		; Tells Supercharger what value to store
 ; #$0e bytes
 
 gocode
-    ldx  #$1d		; Sets banks up so game is in $f000 - $ffff and turns ROM power off
+    ldx  #$9d		; Sets banks up so game is in $f000 - $ffff and turns ROM power off
     lda  $f000,x		; This also activates the Supercharger Modification that disables
     sta  $fff8		; all further bankswitching.
     lda  $fffc		; get lobyte of address - will be modified later for 2k games
@@ -487,4 +487,4 @@ gocode
 
 
     org $fffc
-    .byte     $00,$F8,$00,$F8
+    .byte     $00,$Fb,$00,$Fb
