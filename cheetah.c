@@ -60,10 +60,23 @@ void get_page(unsigned int page)
      fread(buffer,256,1,disk);
 }
 
+static unsigned int get_bank_base(unsigned int control_byte, int bank_num)
+{
+     static const int f000_bank[8] = {3, 1, 3, 1, 3, 2, 3, 2};
+     static const int f800_bank[8] = {0, 0, 1, 3, 0, 0, 2, 3};
+     unsigned int cfg = (control_byte >> 2) & 0x07;
+
+     if (f000_bank[cfg] == bank_num)
+          return 0xf000;
+     if (f800_bank[cfg] == bank_num)
+          return 0xf800;
+     return 0;
+}
+
 int main(int argc, char *argv[])
 {
      int i,j,page_count, bank_page, bank_num;
-     unsigned int length_lword[4],in_byte, sum, block_byte, page;
+     unsigned int length_lword[4],in_byte, sum, block_byte, page, bank_base, display_control;
      float bytecount,hlength;
      long fsize;
      unsigned int control_byte, speed_low, speed_high = 0x00;
@@ -206,8 +219,10 @@ int main(int argc, char *argv[])
                     for(p=0;p<256;p++)
                          buffer[p] = cheetah[cheetah_page][p];
                     cheetah_page++;
+                    display_control = control_byte;
                } else {
                     get_page(page);
+                    display_control = (start_byte == 0) ? 0x1d : 0x19;
                }
 
                /* If we just got the page, put the page header which consists of two bytes. The first byte */
@@ -217,7 +232,11 @@ int main(int argc, char *argv[])
                /* Block byte indicates where the next 256 bytes will load to */
                /* XXXPPPBB, X = useless P = page address, B = ram chip (bank) number. */
 
-               printf(" into page %i of bank %i\n", bank_page, bank_num);
+               bank_base = get_bank_base(display_control, bank_num);
+               if (bank_base != 0)
+                    printf(" into page %i of bank %i ($%04x)\n", bank_page, bank_num, bank_base + (bank_page * 256));
+               else
+                    printf(" into page %i of bank %i (unmapped)\n", bank_page, bank_num);
                block_byte = (bank_page << 2) | (bank_num - 1);
 
                if (bytecount == 0) {
