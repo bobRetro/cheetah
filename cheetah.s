@@ -45,11 +45,15 @@ GRHEIGHT = $e8
 Init
     nop
     nop
-    ldy  #$1d
-    lda  $fe
+    ; Control byte value for 4k game that starts at $f000 or 2k game that belongs at $f800
+    ldy  #$1d           ; Control byte bank 2 = $f000, bank 3 = $f800, Write off, ROM on
+    ; The start address passed from the loader is stored in ($fe)
+    ; The loader sets the low byte to 1 if it is a 2k game starting at $f000, 0 otherwise
+    lda  $fe            
     cmp  #$00
     beq  Init1
-    ldy  #$19
+    ; This is a 2k game that belongs at $f000
+    ldy  #$19           ; Control byte bank 3 = $f000, bank 2 = $f800, Write off, ROM on
 Init1
     sty  BANKCFG
     lda  #$12
