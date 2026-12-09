@@ -55,8 +55,8 @@ void process_byte(unsigned char curr_byte)
 
 void get_page(unsigned int page)
 {
-     printf("Loading game page %d",page-5);
-     fseek(disk,(long) (page-5) * 256,SEEK_SET);
+     printf("Loading game page %u",page);
+     fseek(disk,(long) page * 256,SEEK_SET);
      fread(buffer,256,1,disk);
 }
 
@@ -79,7 +79,8 @@ int main(int argc, char *argv[])
      unsigned int length_lword[4],in_byte, sum, block_byte, page, bank_base, display_control;
      float bytecount,hlength;
      long fsize;
-     unsigned int control_byte, speed_low, speed_high = 0x00;
+     unsigned int control_byte, speed_low, speed_high = 0x00, start_high;
+     int empty = 0;
      
      bytecount = 0;
      page = 0;
@@ -156,9 +157,9 @@ int main(int argc, char *argv[])
 /* Get last page of game file - it contains the start address of the code */
 
                     if (fsize == 2048)
-                         get_page(12);
+                         get_page(7);
                     else
-                         get_page(20);
+                         get_page(15);
                     printf("\n");
                 
 /* The first two bytes of data indicate the beginning address of the code */
@@ -178,9 +179,10 @@ int main(int argc, char *argv[])
                     } else {
                          printf("4k game starting at $f000\n");
                     }
+                    start_high = 0x100 - cheetah_page_count;
                     process_byte(start_byte);
                     /* This is the high-byte of where Cheeta starts*/
-                    process_byte(0xfb);
+                    process_byte(start_high);
                     printf("Start Byte %x\n",start_byte);
                 
                     /* This is the control byte, it determines the bankswitching mode of the SC */
@@ -201,11 +203,23 @@ int main(int argc, char *argv[])
                          111        2         3
                     */                
                     process_byte(control_byte);
-                    process_byte(page_count);
+                    empty = 8;
+                    for (int cp = 0; cp < 8; cp++) {
+                         for(p=0;p<256;p++) {
+                              if (cheetah[cp][p] != 0xff) {
+                                   empty -= 1;
+                                   break;
+                              }
+                         }
+                    }
+                    if (empty)
+                         printf("Found %d empty pages in Cheetah binary\n", empty);
+
+                    process_byte(page_count - empty);
                 
                     /* Game header checksum -- first 8 bytes must add up to 0x55 */
                 
-                    process_byte((char) (0x55 - 0xfb - start_byte - control_byte - page_count - speed_low - speed_high));
+                    process_byte((char) (0x55 - start_high - start_byte - control_byte - (page_count - empty) - speed_low - speed_high));
                     process_byte(0x00);
                     process_byte(speed_low);
                     process_byte(speed_high);
@@ -215,13 +229,22 @@ int main(int argc, char *argv[])
 
                /* Write the cheetah page first */
                if (cheetah_page < cheetah_page_count) {
-                    printf("Loading Cheetah page %i", cheetah_page);
-                    for(p=0;p<256;p++)
+                    empty = 1;
+                    for(p=0;p<256;p++) {
                          buffer[p] = cheetah[cheetah_page][p];
+                         if (buffer[p] != 0xff)
+                              empty = 0;
+                    }
+                    if (!empty)
+                         printf("Loaded Cheetah page %i", cheetah_page);
+                    else
+                         printf("Skipped loading blank Cheetah page %i", cheetah_page);
+
                     cheetah_page++;
                     display_control = control_byte;
                } else {
-                    get_page(page);
+                    empty = 0;
+                    get_page(page - cheetah_page_count);
                     display_control = (start_byte == 0) ? 0x1d : 0x19;
                }
 
@@ -237,37 +260,40 @@ int main(int argc, char *argv[])
                     printf(" into page %i of bank %i ($%04x)\n", bank_page, bank_num, bank_base + (bank_page * 256));
                else
                     printf(" into page %i of bank %i (unmapped)\n", bank_page, bank_num);
-               block_byte = (bank_page << 2) | (bank_num - 1);
-
-               if (bytecount == 0) {
-                    process_byte(block_byte);
-                    sum = 0;
-
-/* Get the sum of all 256 bytes of the current page */               
                
+               if (!empty) {
+                    block_byte = (bank_page << 2) | (bank_num - 1);
+
+                    if (bytecount == 0) {
+                         process_byte(block_byte);
+                         sum = 0;
+
+                    /* Get the sum of all 256 bytes of the current page */               
+               
+                         for(j=0;j<256;j++)
+                              sum += (char) buffer[j];
+                    
+                         /* The second byte of the page header is 0x55 - the first byte - the sum of the 256 bytes of  */
+                         /* program data.                                                                              */
+                    
+                         in_byte = (char) (0x55 - block_byte - sum);
+                         process_byte(in_byte);
+                    } else {
+                         bytecount++;
+                    }
+
+                    /* Put the program data */
+
                     for(j=0;j<256;j++)
-                         sum += (char) buffer[j];
-                    
-/* The second byte of the page header is 0x55 - the first byte - the sum of the 256 bytes of  */
-/* program data.                                                                              */
-                    
-                    in_byte = (char) (0x55 - block_byte - sum);
-                    process_byte(in_byte);
-               } else {
-                    bytecount++;
+                         process_byte(buffer[j]);
+
+                    /* Done with this page, increment page counter */
+
                }
-
-/* Put the program data */
-
-               for(j=0;j<256;j++)
-                    process_byte(buffer[j]);
-
-/* Done with this page, increment page counter */
-
-               page++;
-          
-/* Get the first byte of the page header ready for next page */
         
+               page++;
+     
+               /* Get the first byte of the page header ready for next page */
                bank_page += 1;
                if (bank_page >= 8) {
                     bank_num += 1;
@@ -275,7 +301,7 @@ int main(int argc, char *argv[])
                }
           }
 
-/* We are done, put a tone at the end of the game, unnecessary, but a nice touch */
+          /* We are done, put a tone at the end of the game, unnecessary, but a nice touch */
 
           for(k=1;k<1000;k++) {
                put_one_bit();
@@ -284,11 +310,11 @@ int main(int argc, char *argv[])
 
           fclose(disk);
 
-/* Determine the file length for the WAV chunk of the .wav file */
+          /* Determine the file length for the WAV chunk of the .wav file */
 
           flength2 = flength + 36;
 
-/* Write the file length in hi-byte/lo-byte, hi-word/lo-word format to the .wav file */
+          /* Write the file length in hi-byte/lo-byte, hi-word/lo-word format to the .wav file */
 
           fseek(dest,0x28,SEEK_SET);
           length_lword[3] = 0;
@@ -304,8 +330,8 @@ int main(int argc, char *argv[])
           for(i=0;i<4;i++)
                fputc(length_lword[i],dest);
 
-/* The file length for the RIFF chunk of the .wav file is in flength2 */
-/* Write the file length in hi-byte/lo-byte, hi-word/lo-word format to the .wav file */
+          /* The file length for the RIFF chunk of the .wav file is in flength2 */
+          /* Write the file length in hi-byte/lo-byte, hi-word/lo-word format to the .wav file */
 
           fseek(dest,0x04,SEEK_SET);
           length_lword[3] = 0;

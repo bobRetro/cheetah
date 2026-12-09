@@ -40,7 +40,7 @@ KEYDELAY = $87
 COLUMN   = $88
 GRHEIGHT = $e8
 
-    org $fb00
+    org $f800
 
 Init
     nop
@@ -325,10 +325,7 @@ loop2
     sta  GRP0
     rts
 
-; Padding ($fce2-$fcff)
-    .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-    .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-
+    org $fd00
 ; Title/logo bitmaps (6 slices x 27 bytes, $fd00-$fda1)
 title_gfx
     .byte $00,$f1,$4a,$4a,$71,$48,$f0,$03,$01
@@ -372,12 +369,6 @@ c5
     sta  NUSIZ0         ; set to 1 copy of player0
     sta  GRP1
     rts
-
-; Unused/trailing data ($fdc5-$fdff)
-    .byte $08,$00,$a0,$24,$01,$d4,$81,$7c,$8d,$d2,$81,$70,$69,$63,$73,$00
-    .byte $00,$00,$00,$9d,$08,$00,$a0,$24,$01,$d4,$81,$7c,$8d,$d2,$81,$4e
-    .byte $56,$54,$2e,$2e,$2e,$00,$00,$89,$08,$00,$a0,$24,$01,$d4,$81,$7c
-    .byte $8d,$d2,$81,$00,$00,$00,$00,$79,$08,$00,$a0
 
     org $fe00
 ; Bit-mapped graphics of hex digits 0-F ($fe00-$feff)
@@ -518,4 +509,4 @@ mvexit
 
     org $fffc
 vectors
-    .byte $00,$fb,$00,$fb
+    .byte #<Init,#>Init,#<Init,#>Init
